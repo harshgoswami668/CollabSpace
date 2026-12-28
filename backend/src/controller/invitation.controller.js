@@ -2,6 +2,7 @@ import crypto from "crypto";
 import organizationModel from "../model/organization.js";
 import invitationModel from "../model/invitation.js";
 import empOrgModel from "../model/empOrgRelation.js";
+import { emailQueue } from "../queues/emailQueue.js";
 
 export const checkInvitationService = (req, res) => {
     res.status(200).json({
@@ -40,8 +41,27 @@ export const createInvitation = async (req, res) => {
             invitedBy: req.user.userId
         });
 
-        res.status(201).json({
-            message: "Invitation created successfully",
+        await emailQueue.add(
+            "send-invitation",
+            {
+                email: invitation.email,
+                token: invitation.token,
+                organizationName: org.orgname
+            },
+            {
+                jobId: `invitation-${invitation._id}`,
+                attempts: 3,
+                backoff: {
+                    type: "exponential",
+                    delay: 2000
+                },
+                removeOnComplete: 100,
+                removeOnFail: 500
+            }
+        );
+
+        return res.status(201).json({
+            message: "Invitation created and email queued",
             invitation
         });
 

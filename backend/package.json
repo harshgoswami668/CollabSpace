@@ -5,7 +5,8 @@
   "description": "this is the backend file for a multi-tenant collaborative workspace backend with CRDT-based document synchronization, real-time editing, RBAC, asynchronous workers, Redis caching, and containerized infrastructure.",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "worker:email": "node src/workers/emailWorker.js"
   },
   "repository": {
     "type": "git",
@@ -21,10 +22,13 @@
     "@hocuspocus/provider": "^4.11.0",
     "@hocuspocus/server": "^4.11.0",
     "bcrypt": "^6.0.0",
+    "bullmq": "^6.9.3",
     "crypto": "^1.0.1",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.9.5"
+    "mongoose": "^9.9.5",
+    "nodemailer": "^11.4.1"
   }
 }
