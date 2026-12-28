@@ -1,6 +1,6 @@
 import blockModel from "../model/block.js";
 import pageModel from "../model/page.js";
-import { createYjsBlock, getYjsBlockContent, updateYjsBlockContent }
+import { createYjsBlock, getYjsBlockContent }
     from "../realtime/documentManager.js";
 import commentModel from "../model/comment.js";
 import { createNotification } from "../services/notificationService.js";
@@ -63,13 +63,8 @@ export const getPageBlocks = async (req, res) => {
         const { pageId } = req.params;
 
         const blocks = await blockModel
-            .find({
-                pageId,
-                isArchived: false
-            })
-            .sort({
-                order: 1
-            });
+            .find({ pageId })
+            .sort({ createdAt: 1 });
 
         const blocksWithContent = blocks.map(block => ({
             ...block.toObject(),
@@ -125,10 +120,15 @@ export const createBlock = async (req, res) => {
             createdBy: req.user.userId
         });
 
-        createYjsBlock(
-            pageId,
-            block._id
-        );
+        console.log(`calling Yjs create block ${block._id}`)
+
+        const initialText =
+            typeof content === "string" ? content : content?.text ?? "";
+
+        console.log(`Initial text: ${initialText}`);
+
+
+        createYjsBlock(pageId, block._id, initialText);
 
         return res.status(201).json({
             success: true,
@@ -136,6 +136,8 @@ export const createBlock = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("createBlock failed:", error.stack || error);
+
         return res.status(500).json({
             success: false,
             message: error.message
@@ -145,54 +147,6 @@ export const createBlock = async (req, res) => {
 
 
 
-export const updateBlock = async (req, res) => {
-    try {
-        const updates = {};
-
-        if (req.body.type !== undefined) {
-            updates.type = req.body.type;
-        }
-
-        const block = await blockModel.findByIdAndUpdate(
-            req.params.blockId,
-            updates,
-            {
-                new: true
-            }
-        );
-
-        if (!block) {
-            return res.status(404).json({
-                success: false,
-                message: "Block not found"
-            });
-        }
-
-        if (req.body.content !== undefined) {
-            updateYjsBlockContent(
-                block.pageId,
-                block._id,
-                req.body.content
-            );
-        }
-
-        return res.status(200).json({
-            success: true,
-            block
-        });
-
-    } catch (error) {
-        console.error(
-            "Failed to update block:",
-            error.message
-        );
-
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error"
-        });
-    }
-};
 
 
 export const deleteBlock = async (req, res) => {
@@ -220,49 +174,6 @@ export const deleteBlock = async (req, res) => {
         });
     }
 };
-
-
-export const appendBlockContent = async (req, res) => {
-    try {
-        const { blockId } = req.params;
-        const { content } = req.body;
-
-        const block = await blockModel.findById(blockId);
-
-        if (!block) {
-            return res.status(404).json({
-                success: false,
-                message: "Block not found"
-            });
-        }
-
-        if (
-            typeof block.content?.text !== "string" ||
-            typeof content?.text !== "string"
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Content type does not match block content"
-            });
-        }
-
-        block.content.text += content.text;
-
-        await block.save();
-
-        return res.status(200).json({
-            success: true,
-            block
-        });
-
-    } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: error.message
-        });
-    }
-};
-
 
 
 
@@ -566,4 +477,3 @@ export const mentionUser = async (req, res) => {
 
 
 
-export default router;

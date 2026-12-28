@@ -18,6 +18,8 @@
   },
   "homepage": "https://github.com/harshgoswami668/CollabSpace#readme",
   "dependencies": {
+    "@hocuspocus/provider": "^4.11.0",
+    "@hocuspocus/server": "^4.11.0",
     "bcrypt": "^6.0.0",
     "crypto": "^1.0.1",
     "dotenv": "^17.4.2",

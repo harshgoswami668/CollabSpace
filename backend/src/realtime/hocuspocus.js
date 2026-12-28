@@ -1,5 +1,5 @@
 import { Server } from "@hocuspocus/server";
-import { verifyToken } from "../auth.js";
+import { verifyToken } from "../middleware/auth.js";
 import pageModel from "../model/page.js";
 
 import {
