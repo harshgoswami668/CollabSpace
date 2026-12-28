@@ -1,9 +1,25 @@
 import blockModel from "../model/block.js";
 import pageModel from "../model/page.js";
-import { createYjsBlock, getYjsBlockContent }
-    from "../realtime/documentManager.js";
+
 import commentModel from "../model/comment.js";
 import { createNotification } from "../services/notificationService.js";
+
+
+import {
+  cacheKeys,
+  getCachedJson,
+  setCachedJson,
+  deleteCachedKey,
+} from "../services/cacheService.js";
+
+import {
+  createYjsBlock,
+  deleteBlock as deleteYjsBlock,
+  getYjsBlockContent,
+} from "../realtime/documentManager.js";
+
+
+
 
 export const checkBlockService = (req, res) => {
     res.status(200).json({
@@ -58,121 +74,248 @@ export const getBlockContent = async (req, res) => {
 
 
 
+// export const getPageBlocks = async (req, res) => {
+//     try {
+//         const { pageId } = req.params;
+
+//         const blocks = await blockModel
+//             .find({ pageId })
+//             .sort({ createdAt: 1 });
+
+//         const blocksWithContent = blocks.map(block => ({
+//             ...block.toObject(),
+
+//             content: getYjsBlockContent(
+//                 block.pageId,
+//                 block._id
+//             )
+//         }));
+
+//         return res.status(200).json({
+//             success: true,
+//             blocks: blocksWithContent
+//         });
+
+//     } catch (error) {
+//         console.error(
+//             "Failed to fetch page blocks:",
+//             error.message
+//         );
+
+//         return res.status(500).json({
+//             success: false,
+//             message: "Internal server error"
+//         });
+//     }
+// };
+
 export const getPageBlocks = async (req, res) => {
-    try {
-        const { pageId } = req.params;
+  try {
+    const { pageId } = req.params;
+    const key = cacheKeys.pageBlocks(pageId);
 
-        const blocks = await blockModel
-            .find({ pageId })
-            .sort({ createdAt: 1 });
+    let blocks = await getCachedJson(key);
 
-        const blocksWithContent = blocks.map(block => ({
-            ...block.toObject(),
+    if (blocks === null) {
+      blocks = await blockModel
+        .find({ pageId })
+        .select("_id pageId type parentBlockId createdBy createdAt updatedAt")
+        .sort({ createdAt: 1 })
+        .lean();
 
-            content: getYjsBlockContent(
-                block.pageId,
-                block._id
-            )
-        }));
-
-        return res.status(200).json({
-            success: true,
-            blocks: blocksWithContent
-        });
-
-    } catch (error) {
-        console.error(
-            "Failed to fetch page blocks:",
-            error.message
-        );
-
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error"
-        });
+      await setCachedJson(key, blocks);
     }
+
+    const blocksWithContent = blocks.map(block => ({
+      ...block,
+      content: getYjsBlockContent(pageId, block._id),
+    }));
+
+    return res.status(200).json({
+      success: true,
+      blocks: blocksWithContent,
+    });
+  } catch (error) {
+    console.error("Failed to fetch page blocks:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
 };
 
 
-export const createBlock = async (req, res) => {
-    try {
-        const { pageId } = req.params;
-        const {
-            type,
-            content,
-            parentBlockId
-        } = req.body;
+// export const createBlock = async (req, res) => {
+//     try {
+//         const { pageId } = req.params;
+//         const {
+//             type,
+//             content,
+//             parentBlockId
+//         } = req.body;
 
-        const page = await pageModel.findById(pageId);
+//         const page = await pageModel.findById(pageId);
 
-        if (!page) {
-            return res.status(404).json({
-                success: false,
-                message: "Page not found"
-            });
-        }
+//         if (!page) {
+//             return res.status(404).json({
+//                 success: false,
+//                 message: "Page not found"
+//             });
+//         }
 
-        const block = await blockModel.create({
-            pageId,
-            type,
-            content,
-            parentBlockId: parentBlockId || null,
-            createdBy: req.user.userId
-        });
+//         const block = await blockModel.create({
+//             pageId,
+//             type,
+//             content,
+//             parentBlockId: parentBlockId || null,
+//             createdBy: req.user.userId
+//         });
 
-        console.log(`calling Yjs create block ${block._id}`)
+//         console.log(`calling Yjs create block ${block._id}`)
 
-        const initialText =
-            typeof content === "string" ? content : content?.text ?? "";
+//         const initialText =
+//             typeof content === "string" ? content : content?.text ?? "";
 
-        console.log(`Initial text: ${initialText}`);
+//         console.log(`Initial text: ${initialText}`);
 
 
-        createYjsBlock(pageId, block._id, initialText);
+//         createYjsBlock(pageId, block._id, initialText);
 
-        return res.status(201).json({
-            success: true,
-            block
-        });
+//         return res.status(201).json({
+//             success: true,
+//             block
+//         });
 
-    } catch (error) {
-        console.error("createBlock failed:", error.stack || error);
+//     } catch (error) {
+//         console.error("createBlock failed:", error.stack || error);
 
-        return res.status(500).json({
-            success: false,
-            message: error.message
-        });
-    }
-};
+//         return res.status(500).json({
+//             success: false,
+//             message: error.message
+//         });
+//     }
+// };
 
+
+
+
+
+// export const deleteBlock = async (req, res) => {
+//     try {
+//         const block = await blockModel.findByIdAndDelete(
+//             req.params.blockId
+//         );
+
+//         if (!block) {
+//             return res.status(404).json({
+//                 success: false,
+//                 message: "Block not found"
+//             });
+//         }
+
+//         return res.status(200).json({
+//             success: true,
+//             message: "Block deleted successfully"
+//         });
+
+//     } catch (error) {
+//         return res.status(500).json({
+//             success: false,
+//             message: error.message
+//         });
+//     }
+// };
 
 
 
 
 export const deleteBlock = async (req, res) => {
-    try {
-        const block = await blockModel.findByIdAndDelete(
-            req.params.blockId
-        );
+  try {
+    const block = await blockModel.findByIdAndDelete(req.params.blockId);
 
-        if (!block) {
-            return res.status(404).json({
-                success: false,
-                message: "Block not found"
-            });
-        }
-
-        return res.status(200).json({
-            success: true,
-            message: "Block deleted successfully"
-        });
-
-    } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: error.message
-        });
+    if (!block) {
+      return res.status(404).json({
+        success: false,
+        message: "Block not found",
+      });
     }
+
+    // Removes its Yjs entry if this page's Y.Doc is currently active.
+    deleteYjsBlock(block.pageId, block._id);
+
+    // Makes the next page-block request reload metadata from MongoDB.
+    await deleteCachedKey(cacheKeys.pageBlocks(block.pageId));
+
+    return res.status(200).json({
+      success: true,
+      message: "Block deleted successfully",
+    });
+  } catch (error) {
+    console.error("Failed to delete block:", error.stack || error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};
+
+export const createBlock = async (req, res) => {
+  try {
+    const { pageId } = req.params;
+    const { type, content, parentBlockId } = req.body;
+
+    const page = await pageModel.findById(pageId);
+
+    if (!page) {
+      return res.status(404).json({
+        success: false,
+        message: "Page not found",
+      });
+    }
+
+    const block = await blockModel.create({
+      pageId,
+      type,
+      content,
+      parentBlockId: parentBlockId || null,
+      createdBy: req.user.userId,
+    });
+
+    await deleteCachedKey(cacheKeys.pageBlocks(pageId));
+
+    const initialText =
+      typeof content === "string"
+        ? content
+        : typeof content?.text === "string"
+          ? content.text
+          : "";
+
+    const addedToActiveYDoc = createYjsBlock(
+      pageId,
+      block._id,
+      initialText
+    );
+
+    if (!addedToActiveYDoc) {
+      console.log(
+        `Block ${block._id} was saved; Yjs will initialize it when the page loads`
+      );
+    }
+
+    return res.status(201).json({
+      success: true,
+      block,
+    });
+  } catch (error) {
+    console.error("Failed to create block:", error.stack || error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
 };
 
 
